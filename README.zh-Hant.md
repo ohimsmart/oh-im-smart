@@ -975,13 +975,13 @@ tar tf userdata.tar | head -20
 先在那臺電腦上從 https://tailscale.com/download 安裝 Tailscale 並登入。然後 SSH 登入裝置，在裝置上安裝（Tailscale 的 Ubuntu 24.04 步驟；下載的檔案先放在暫存資料夾，有一步下載失敗就停下，什麼都不會改）：
 
 ```bash
-d=$(mktemp -d) && cd "$d" &&
+(d=$(mktemp -d) && cd "$d" &&
   curl -fsSL -o tailscale.gpg https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg &&
   curl -fsSL -o tailscale.list https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list &&
   sudo install -D -m 644 tailscale.gpg /usr/share/keyrings/tailscale-archive-keyring.gpg &&
   sudo install -D -m 644 tailscale.list /etc/apt/sources.list.d/tailscale.list &&
   sudo apt-get update --error-on=any && sudo apt-get install -y tailscale &&
-  sudo tailscale up
+  sudo tailscale up)
 ```
 
 `sudo tailscale up` 會給出一個登入網址：在電腦或手機上開啟，用同一個 Tailscale 帳號登入。之後 `tailscale status` 會列出 tailnet 裡的電腦和它們的名字、100.x.y.z 位址，開啟 MagicDNS（Tailscale 預設開啟）時閘道器可以用名字連到那臺電腦，用 100.x 位址則不需要 MagicDNS。（如果你設了 tailnet 存取規則，還要允許裝置連那個連接埠。）重新開機後 Tailscale 會自己啟動；它不在鎖定版本的套件裡，`sudo apt upgrade` 會更新它。
@@ -990,13 +990,13 @@ d=$(mktemp -d) && cd "$d" &&
 
 ### 6.2 在閘道器管理後臺加上工具伺服器
 
-管理後臺是一般 HTTP，在裡面填的權杖從瀏覽器到裝置這一段不加密。填權杖之前，請在 tailnet 裡的電腦上、透過 tailnet 開啟管理後臺，權杖就走在 Tailscale 的加密裡：`http://<裝置的tailnet名字>:16688/admin`（裝置的名字或 100.x 位址見 `tailscale status`）。在你信得過的家用網路裡，也可以像 2.4 填 API Key 時那樣用區域網路位址。
+管理後臺是一般 HTTP，在裡面填的權杖從瀏覽器到裝置這一段不加密。填權杖之前，請在 tailnet 裡的電腦上、透過 tailnet 開啟管理後臺，權杖就走在 Tailscale 的加密裡：`http://<裝置的tailnet位址>:16688/admin`，位址用 `tailscale status` 裡裝置的 100.x 位址。這裡和下面的網址都請用 100.x 位址，不要用短名字：沒有 MagicDNS 時，短名字可能解析成區域網路位址，那就不在加密通道裡了。在你信得過的家用網路裡，也可以像 2.4 填 API Key 時那樣用區域網路位址。
 
 在閘道器管理後臺開啟「MCP 工具」，在「伺服器」裡選「新增伺服器」，填寫：
 
 - 「名稱」：隨便取，比如 `memory`；
 - 「類型」：「遠端網址（HTTP）」；
-- 「網址」：工具伺服器文件給出的位址，主機部分換成那臺電腦在 tailnet 裡的名字或 100.x 位址，比如 `http://<另一臺電腦>:8888/mcp/<記憶庫>/`；
+- 「網址」：工具伺服器文件給出的位址，主機部分換成那臺電腦的 100.x 位址，比如 `http://<另一臺電腦>:8888/mcp/<記憶庫>/`；
   工具伺服器要在 tailnet 上監聽，不能只聽那臺電腦的 `localhost`；兩邊都在 `tailscale status` 裡、閘道器的連線卻被拒絕，通常就是這個原因（監聽位址見那個伺服器的文件）。
 - 「傳輸方式」：「Streamable HTTP」，除非那個伺服器的文件寫的是 SSE；
 - 「Token（選填）」：伺服器的存取權杖（有的話）。它會以 `Authorization: Bearer <權杖>` 送出，儲存後不再顯示。
@@ -1004,7 +1004,7 @@ d=$(mktemp -d) && cd "$d" &&
 然後點「儲存」。裝置重新連上閘道器後生效。
 ### 6.3 例子：大電腦上的 Hindsight 記憶
 
-[Hindsight](https://hindsight.vectorize.io/developer/mcp-server) 保存長期記憶，並透過 MCP 提供。它的 MCP 位址預設不用登入，這時任何連得到那臺電腦 8888 連接埠的人都能讀寫記憶：不只是你的 tailnet，還有那臺電腦所在的區域網路，因為 Hindsight 通常在所有網路介面上監聽。所以第一次啟動之前先開啟它的 API Key：文件的 MCP 頁面寫了兩個設定，`HINDSIGHT_API_TENANT_EXTENSION`（設成它的 API Key 擴充）和 `HINDSIGHT_API_TENANT_API_KEY`（你的 Key），只設 Key 不起作用。再照文件在大電腦上執行，然後在 tailnet 裡的另一臺電腦上確認不帶 Key 的請求會被拒絕，下面應該輸出 `401`（先把 `big-computer` 和 `my-bank` 換成那臺電腦的 tailnet 名字和記憶庫的名字）：
+[Hindsight](https://hindsight.vectorize.io/developer/mcp-server) 保存長期記憶，並透過 MCP 提供。它的 MCP 位址預設不用登入，這時任何連得到那臺電腦 8888 連接埠的人都能讀寫記憶：不只是你的 tailnet，還有那臺電腦所在的區域網路，因為 Hindsight 通常在所有網路介面上監聽。所以第一次啟動之前先開啟它的 API Key：文件的 MCP 頁面寫了兩個設定，`HINDSIGHT_API_TENANT_EXTENSION`（設成它的 API Key 擴充）和 `HINDSIGHT_API_TENANT_API_KEY`（你的 Key），只設 Key 不起作用。再照文件在大電腦上執行，然後在 tailnet 裡的另一臺電腦上確認不帶 Key 的請求會被拒絕，下面應該輸出 `401`（先把 `big-computer` 和 `my-bank` 換成那臺電腦的 100.x 位址和記憶庫的名字）：
 
 ```bash
 HOST=big-computer BANK=my-bank

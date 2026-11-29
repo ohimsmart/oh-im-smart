@@ -975,13 +975,13 @@ tar tf userdata.tar | head -20
 先在那台电脑上从 https://tailscale.com/download 安装 Tailscale 并登录。然后 SSH 登录设备，在设备上安装（Tailscale 的 Ubuntu 24.04 步骤；下载的文件先放在临时文件夹，有一步下载失败就停下，什么都不会改）：
 
 ```bash
-d=$(mktemp -d) && cd "$d" &&
+(d=$(mktemp -d) && cd "$d" &&
   curl -fsSL -o tailscale.gpg https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg &&
   curl -fsSL -o tailscale.list https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list &&
   sudo install -D -m 644 tailscale.gpg /usr/share/keyrings/tailscale-archive-keyring.gpg &&
   sudo install -D -m 644 tailscale.list /etc/apt/sources.list.d/tailscale.list &&
   sudo apt-get update --error-on=any && sudo apt-get install -y tailscale &&
-  sudo tailscale up
+  sudo tailscale up)
 ```
 
 `sudo tailscale up` 会给出一个登录地址：在电脑或手机上打开，用同一个 Tailscale 账号登录。之后 `tailscale status` 会列出 tailnet 里的电脑和它们的名字、100.x.y.z 地址，打开 MagicDNS（Tailscale 默认打开）时网关可以用名字连到那台电脑，用 100.x 地址则不需要 MagicDNS。（如果你设了 tailnet 访问规则，还要允许设备连那个端口。）重启后 Tailscale 会自己启动；它不在锁定版本的软件包里，`sudo apt upgrade` 会更新它。
@@ -990,13 +990,13 @@ d=$(mktemp -d) && cd "$d" &&
 
 ### 6.2 在网关管理后台加上工具服务器
 
-管理后台是普通 HTTP，在里面填的令牌从浏览器到设备这一段不加密。填令牌之前，请在 tailnet 里的电脑上、通过 tailnet 打开管理后台，令牌就走在 Tailscale 的加密里：`http://<设备的tailnet名字>:16688/admin`（设备的名字或 100.x 地址见 `tailscale status`）。在你信得过的家庭网络里，也可以像 2.4 填 API Key 时那样用局域网地址。
+管理后台是普通 HTTP，在里面填的令牌从浏览器到设备这一段不加密。填令牌之前，请在 tailnet 里的电脑上、通过 tailnet 打开管理后台，令牌就走在 Tailscale 的加密里：`http://<设备的tailnet地址>:16688/admin`，地址用 `tailscale status` 里设备的 100.x 地址。这里和下面的网址都请用 100.x 地址，不要用短名字：没有 MagicDNS 时，短名字可能解析成局域网地址，那就不在加密通道里了。在你信得过的家庭网络里，也可以像 2.4 填 API Key 时那样用局域网地址。
 
 在网关管理后台打开「MCP 工具」，在「服务器」里选「新增服务器」，填写：
 
 - 「名称」：随便取，比如 `memory`；
 - 「类型」：「远程网址（HTTP）」；
-- 「网址」：工具服务器文档给出的地址，主机部分换成那台电脑在 tailnet 里的名字或 100.x 地址，比如 `http://<另一台电脑>:8888/mcp/<记忆库>/`；
+- 「网址」：工具服务器文档给出的地址，主机部分换成那台电脑的 100.x 地址，比如 `http://<另一台电脑>:8888/mcp/<记忆库>/`；
   工具服务器要在 tailnet 上监听，不能只听那台电脑的 `localhost`；两边都在 `tailscale status` 里、网关的连接却被拒绝，通常就是这个原因（监听地址见那个服务器的文档）。
 - 「传输方式」：「Streamable HTTP」，除非那个服务器的文档写的是 SSE；
 - 「Token（选填）」：服务器的访问令牌（有的话）。它会以 `Authorization: Bearer <令牌>` 发送，保存后不再显示。
@@ -1004,7 +1004,7 @@ d=$(mktemp -d) && cd "$d" &&
 然后点「保存」。设备重新连上网关后生效。
 ### 6.3 例子：大电脑上的 Hindsight 记忆
 
-[Hindsight](https://hindsight.vectorize.io/developer/mcp-server) 保存长期记忆，并通过 MCP 提供。它的 MCP 地址默认不用登录，这时任何连得到那台电脑 8888 端口的人都能读写记忆：不只是你的 tailnet，还有那台电脑所在的局域网，因为 Hindsight 通常在所有网卡上监听。所以第一次启动之前先打开它的 API Key：文档的 MCP 页面写了两个设置，`HINDSIGHT_API_TENANT_EXTENSION`（设成它的 API Key 扩展）和 `HINDSIGHT_API_TENANT_API_KEY`（你的 Key），只设 Key 不起作用。再按文档在大电脑上运行，然后在 tailnet 里的另一台电脑上确认不带 Key 的请求会被拒绝，下面应该输出 `401`（先把 `big-computer` 和 `my-bank` 换成那台电脑的 tailnet 名字和记忆库的名字）：
+[Hindsight](https://hindsight.vectorize.io/developer/mcp-server) 保存长期记忆，并通过 MCP 提供。它的 MCP 地址默认不用登录，这时任何连得到那台电脑 8888 端口的人都能读写记忆：不只是你的 tailnet，还有那台电脑所在的局域网，因为 Hindsight 通常在所有网卡上监听。所以第一次启动之前先打开它的 API Key：文档的 MCP 页面写了两个设置，`HINDSIGHT_API_TENANT_EXTENSION`（设成它的 API Key 扩展）和 `HINDSIGHT_API_TENANT_API_KEY`（你的 Key），只设 Key 不起作用。再按文档在大电脑上运行，然后在 tailnet 里的另一台电脑上确认不带 Key 的请求会被拒绝，下面应该输出 `401`（先把 `big-computer` 和 `my-bank` 换成那台电脑的 100.x 地址和记忆库的名字）：
 
 ```bash
 HOST=big-computer BANK=my-bank

@@ -975,13 +975,13 @@ To reach that computer when it isn't on the same LAN, without opening any port t
 Install Tailscale on the other computer from https://tailscale.com/download and sign in there. Then SSH into the device and install it (Tailscale's steps for Ubuntu 24.04; the downloads land in a temporary folder first and the chain stops when one fails, so a failed download changes nothing):
 
 ```bash
-d=$(mktemp -d) && cd "$d" &&
+(d=$(mktemp -d) && cd "$d" &&
   curl -fsSL -o tailscale.gpg https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg &&
   curl -fsSL -o tailscale.list https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list &&
   sudo install -D -m 644 tailscale.gpg /usr/share/keyrings/tailscale-archive-keyring.gpg &&
   sudo install -D -m 644 tailscale.list /etc/apt/sources.list.d/tailscale.list &&
   sudo apt-get update --error-on=any && sudo apt-get install -y tailscale &&
-  sudo tailscale up
+  sudo tailscale up)
 ```
 
 `sudo tailscale up` prints a login address: open it on your computer or phone and sign in with the same Tailscale account. Afterwards `tailscale status` lists the computers on your tailnet with their names and their 100.x.y.z addresses; the hub can reach the other computer by its name when MagicDNS is on (Tailscale's default), and by its 100.x address without MagicDNS. (Tailnet access rules, if you set any, must also let the device reach that port.) Tailscale starts by itself after a reboot, and it isn't one of the held packages, so `sudo apt upgrade` updates it.
@@ -990,13 +990,13 @@ Not fully tested on the device: its kernel has the TUN driver Tailscale needs an
 
 ### 6.2 Add the tool server in the hub admin page
 
-The admin page is plain HTTP, so a token typed into it travels unencrypted from your browser to the device. Before typing one, open the page through the tailnet, from a computer on it, so it travels inside Tailscale's encryption: `http://<DEVICE_TAILNET_NAME>:16688/admin` (the device's name or 100.x address from `tailscale status`). On a home network you trust, the LAN address from 2.4 works too, as it does for the API key there.
+The admin page is plain HTTP, so a token typed into it travels unencrypted from your browser to the device. Before typing one, open the page through the tailnet, from a computer on it, so it travels inside Tailscale's encryption: `http://<DEVICE_TAILNET_IP>:16688/admin`, with the device's 100.x address from `tailscale status`. Use the 100.x address here and in the URL below rather than a short name: without MagicDNS a short name can resolve to the LAN address, which is outside the tunnel. On a home network you trust, the LAN address from 2.4 works too, as it does for the API key there.
 
 In the hub admin page open **MCP tools**, pick **Add server** under **Server**, and fill in:
 
 - **Name**: any name, for example `memory`;
 - **Type**: **Remote URL (HTTP)**;
-- **URL**: the address the tool server documents, with the other computer's tailnet name or 100.x address as the host, for example `http://<OTHER_COMPUTER>:8888/mcp/<BANK>/`;
+- **URL**: the address the tool server documents, with the other computer's 100.x address as the host, for example `http://<OTHER_COMPUTER>:8888/mcp/<BANK>/`;
   The tool server has to listen on the tailnet, not only on `localhost` of its computer; if the hub's connection is refused although both show in `tailscale status`, that is the usual cause (see the server's documentation for its listen address).
 - **Transport**: **Streamable HTTP**, unless the server's documentation says SSE;
 - **Token (optional)**: the server's access token if it has one. It is sent as `Authorization: Bearer <token>` and isn't shown again.
@@ -1004,7 +1004,7 @@ In the hub admin page open **MCP tools**, pick **Add server** under **Server**, 
 Then **Save**. The change takes effect when the device reconnects to the hub.
 ### 6.3 Example: Hindsight memory on a bigger computer
 
-[Hindsight](https://hindsight.vectorize.io/developer/mcp-server) keeps long-term memory and serves it over MCP. Its MCP address needs no login by default, and anything that reaches port 8888 on that computer can then read and change the memory: not only your tailnet, but also its LAN, since Hindsight usually listens on every network interface. So turn on its API keys before you start it for the first time: the documentation's MCP page names two settings, `HINDSIGHT_API_TENANT_EXTENSION` (set to its API-key extension) and `HINDSIGHT_API_TENANT_API_KEY` (your key); the key alone does nothing. Then run it on the bigger computer as the documentation describes, and check from another computer on the tailnet that a request without the key is refused; this should print `401` (first change `big-computer` and `my-bank` to that computer's tailnet name and the bank's name):
+[Hindsight](https://hindsight.vectorize.io/developer/mcp-server) keeps long-term memory and serves it over MCP. Its MCP address needs no login by default, and anything that reaches port 8888 on that computer can then read and change the memory: not only your tailnet, but also its LAN, since Hindsight usually listens on every network interface. So turn on its API keys before you start it for the first time: the documentation's MCP page names two settings, `HINDSIGHT_API_TENANT_EXTENSION` (set to its API-key extension) and `HINDSIGHT_API_TENANT_API_KEY` (your key); the key alone does nothing. Then run it on the bigger computer as the documentation describes, and check from another computer on the tailnet that a request without the key is refused; this should print `401` (first change `big-computer` and `my-bank` to that computer's 100.x address and the bank's name):
 
 ```bash
 HOST=big-computer BANK=my-bank
