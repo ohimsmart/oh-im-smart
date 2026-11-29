@@ -1,0 +1,11 @@
+// Oh I'm Smart: the gateway's admin page runs as ubuntu (a user service, outside any login session, so
+// polkit would ask for a password nobody can type). Let it set the time zone, then restart the voice
+// client and the screen: a running process keeps the time zone it started with (alarms, the clock).
+polkit.addRule(function (action, subject) {
+    if (subject.user != "ubuntu") return polkit.Result.NOT_HANDLED;
+    if (action.id == "org.freedesktop.timedate1.set-timezone") return polkit.Result.YES;
+    if (action.id == "org.freedesktop.systemd1.manage-units" && action.lookup("verb") == "restart" &&
+        (action.lookup("unit") == "thinksmart-client.service" || action.lookup("unit") == "thinksmart-kiosk.service"))
+        return polkit.Result.YES;
+    return polkit.Result.NOT_HANDLED;
+});
