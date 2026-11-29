@@ -996,7 +996,7 @@ In the hub admin page open **MCP tools**, pick **Add server** under **Server**, 
 
 - **Name**: any name, for example `memory`;
 - **Type**: **Remote URL (HTTP)**;
-- **URL**: the address the tool server documents, with the other computer's 100.x address as the host, for example `http://<OTHER_COMPUTER>:8888/mcp/<BANK>/`;
+- **URL**: the address the tool server documents, with the other computer's 100.x address as the host, for example `http://<OTHER_COMPUTER>:8888/mcp/<BANK>/`. An `https://` address keeps the name its certificate is for: it is encrypted by the server itself;
   The tool server has to listen on the tailnet, not only on `localhost` of its computer; if the hub's connection is refused although both show in `tailscale status`, that is the usual cause (see the server's documentation for its listen address).
 - **Transport**: **Streamable HTTP**, unless the server's documentation says SSE;
 - **Token (optional)**: the server's access token if it has one. It is sent as `Authorization: Bearer <token>` and isn't shown again.
