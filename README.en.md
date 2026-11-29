@@ -726,7 +726,7 @@ timedatectl
 
 Common ones: `America/Los_Angeles`, `Europe/London`, `Asia/Hong_Kong`. `timedatectl list-timezones` gives the full list. In the output of `timedatectl`, the `Time zone` line should show the zone you set.
 
-Later you can do this from the gateway admin page instead: **Status → Time zone → Use on the device** sets the device to your computer's time zone, then restarts the voice client and the screen once. It needs system layer 1.1.0 or newer (install the online update on the screen first). Without it the page says it couldn't set the time zone and shows the command above.
+Later you can do this from the gateway admin page instead: **Status → Time zone → Use on the device** sets the device to your computer's time zone, then restarts the voice client and the screen once. It needs an up-to-date gateway (**Update gateway** on the admin page) and system layer 1.1.0 or newer (install the online update on the screen first). With an older system layer the page says it couldn't set the time zone and shows the command above.
 
 ### 2.7 Check that voice works (owner does this)
 
