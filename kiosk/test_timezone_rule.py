@@ -1,4 +1,4 @@
-"""The polkit rule the gateway's time zone button needs: exactly these grants, for ubuntu only. Needs node."""
+"""The polkit rule the gateway's time zone button needs: exactly that grant, for ubuntu only. Needs node."""
 import itertools
 import json
 import subprocess
@@ -31,11 +31,9 @@ console.log(JSON.stringify(cases.map(([user, id, verb, unit]) =>
     return json.loads(subprocess.run(['node', '-e', js], capture_output=True, text=True, check=True).stdout)
 
 
-def test_rule_grants_only_the_time_zone_and_two_restarts():
+def test_rule_grants_only_the_time_zone():
     cases = list(itertools.product(USERS, ACTIONS, VERBS, UNITS))
     granted = {tuple(c) for c, r in zip(cases, decide(cases)) if r != 'nh'}
     expected = {('ubuntu', 'org.freedesktop.timedate1.set-timezone', v, u) for v in VERBS for u in UNITS}
-    expected |= {('ubuntu', 'org.freedesktop.systemd1.manage-units', 'try-restart', u)
-                 for u in ('thinksmart-client.service', 'thinksmart-kiosk.service')}
     assert granted == expected
     assert set(decide(sorted(expected))) == {'yes'}
