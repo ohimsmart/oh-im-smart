@@ -29,6 +29,7 @@ Oh I'm Smart 是 [justhalfbit/thinksmart-ubuntu-image](https://github.com/justha
 - [3. 常見問題排查](#3-常見問題排查)
 - [4. 備份和還原使用者資料](#4-備份和還原使用者資料)
 - [5. 以後的更新](#5-以後的更新)
+- [6. 外掛：用別的電腦上的工具（MCP + Tailscale）](#6-外掛用別的電腦上的工具mcp--tailscale)
 - [附錄：分割區和映像結構](#附錄分割區和映像結構)
 - [致謝和宣告](#致謝和宣告)
 
@@ -85,6 +86,7 @@ AI 助手做不了這些，到這一步要明確告訴使用者做什麼，等�
 - 在裝置觸控式螢幕上選 WiFi、輸入 WiFi 密碼；
 - 回答 `prepare.sh` 的問題（WiFi 名稱、WiFi 密碼、bootstrap 的登入密碼）；
 - 在瀏覽器裡開啟閘道器管理後臺，設定管理員密碼、填 API Key；
+- `sudo tailscale up` 給出登入網址時登入 Tailscale（6.1）；
 - 對著裝置說「小麥小麥」，確認語音能用；
 - macOS 彈出「允許配件連線？」時點「允許」，Windows 彈出 UAC 時點「是」。
 
@@ -961,6 +963,47 @@ tar tf userdata.tar | head -20
 - **系統軟體包**：`sudo apt update && sudo apt upgrade` 可以照常用。螢幕、聲音、網路依賴的 41 個包（補丁版 Mesa、WebKitGTK、Weston、PipeWire、NetworkManager 等，清單在 `image/held-packages.txt`）鎖在測過的版本上，不會被升級。核心和驅動不歸 apt 管，也不會變。
 - **系統層**（展示屏外殼、歡迎頁、螢幕鍵盤、熄屏和接近感測器、麥克風服務、音訊和藍芽音箱配置、更新服務自己）：和語音客戶端在同一個「軟體更新」裡，有新版本時一起顯示，點一次「更新」先裝系統層再裝客戶端。裝之前把要換的檔案都備份下來，裝完重啟用到它們的服務（螢幕會閃一下）並自檢，沒通過就把備份放回去。系統層的更新包和客戶端放在同一個 Release 裡（客戶端倉庫），本倉庫的 Releases 只放刷機映像。只換本倉庫 `image/system-files.txt` 裡列的檔案：核心、驅動、boot 分割區和 apt 裝的軟體包不在裡面，這些要重刷；你自己改過的 `/etc/thinksmart-kiosk.conf` 等配置不會被覆蓋。
 - **系統映像本身**：有新版映像時按[路線 B](#路線-b已經刷過本映像或上游-ubuntu-映像)重刷，記得先做[4.1 備份](#41-刷機前備份)。
+
+## 6. 外掛：用別的電腦上的工具（MCP + Tailscale）
+
+閘道器可以用跑在別的電腦上的工具：任何透過 HTTP 提供 MCP（Model Context Protocol）的服務，比如你桌上型電腦上的智慧體，或者大電腦上的 Hindsight 記憶。裝置本身不跑外掛程式碼：工具在那臺電腦上執行，閘道器在你說話時透過網路呼叫它們。只有支援工具呼叫的 API 模型會用這些工具；Claude Code 用它自己的 MCP 設定。
+
+那臺電腦不在同一個區域網路時，要連過去又不想對網際網路開放連接埠，就把裝置和那臺電腦放進同一個 Tailscale 網路（tailnet）。Tailscale 是另外的服務，有自己的帳號；tailnet 和它的登入都是你自己的，本專案看不到。
+
+### 6.1 把裝置加進你的 tailnet（使用者本人操作）
+
+先在那臺電腦上從 https://tailscale.com/download 安裝 Tailscale 並登入。然後 SSH 登入裝置，在裝置上安裝（Tailscale 官方的 Ubuntu 24.04 步驟）：
+
+```bash
+sudo mkdir -p --mode=0755 /usr/share/keyrings
+curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg | sudo tee /usr/share/keyrings/tailscale-archive-keyring.gpg >/dev/null
+curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list | sudo tee /etc/apt/sources.list.d/tailscale.list
+sudo apt-get update && sudo apt-get install tailscale
+sudo tailscale up
+```
+
+`sudo tailscale up` 會給出一個登入網址：在電腦或手機上開啟，用同一個 Tailscale 帳號登入。之後 `tailscale status` 會列出 tailnet 裡的電腦和它們的名字、100.x.y.z 位址，閘道器用哪一個都能連到那臺電腦。重新開機後 Tailscale 會自己啟動；它不在鎖定版本的套件裡，`sudo apt upgrade` 會更新它。
+
+還沒在裝置上完整測試過：裝置核心有 Tailscale 需要的 TUN 驅動程式，Tailscale 的相依套件也都裝好了，但登入和跨 tailnet 呼叫工具還沒試過。
+
+### 6.2 在閘道器管理後臺加上工具伺服器
+
+在閘道器管理後臺開啟「MCP 工具」，在「伺服器」裡選「新增伺服器」，填寫：
+
+- 「名稱」：隨便取，比如 `memory`；
+- 「類型」：「遠端網址（HTTP）」；
+- 「網址」：工具伺服器文件給出的位址，主機部分換成那臺電腦在 tailnet 裡的名字或 100.x 位址，比如 `http://<另一臺電腦>:8888/mcp/<記憶庫>/`；
+  工具伺服器要在 tailnet 上監聽，不能只聽那臺電腦的 `localhost`；兩邊都在 `tailscale status` 裡、閘道器的連線卻被拒絕，通常就是這個原因（監聽位址見那個伺服器的文件）。
+- 「傳輸方式」：「Streamable HTTP」，除非那個伺服器的文件寫的是 SSE；
+- 「Token（選填）」：伺服器的存取權杖（有的話）。它會以 `Authorization: Bearer <權杖>` 送出，儲存後不再顯示。
+
+然後點「儲存」。裝置重新連上閘道器後生效。
+
+管理後臺是一般 HTTP，權杖從瀏覽器到裝置這一段不加密。請在 tailnet 裡的電腦上、透過 tailnet 開啟管理後臺，權杖就走在 Tailscale 的加密裡：`http://<裝置的tailnet名字>:16688/admin`（裝置的名字或 100.x 位址見 `tailscale status`）。在你信得過的家用網路裡，也可以像 2.4 填 API Key 時那樣用區域網路位址。
+
+### 6.3 例子：大電腦上的 Hindsight 記憶
+
+[Hindsight](https://hindsight.vectorize.io/developer/mcp-server) 保存長期記憶，並透過 MCP 提供。照它的文件在大電腦上執行；每個記憶庫有自己的位址 `http://<大電腦>:8888/mcp/<記憶庫>/`，照 6.2 加上即可。記憶保存在那臺電腦上，不在裝置上。對話時調出的內容會交給閘道器和這次回答用的模型，回覆也會和其他回覆一樣進裝置的聊天記錄。Hindsight 的 MCP 位址預設不用登入，這時任何連得到那臺電腦 8888 連接埠的人都能讀寫記憶：不只是你的 tailnet，還有那臺電腦所在的區域網路，因為 Hindsight 通常在所有網路介面上監聽。請開啟 Hindsight 的 API Key（見它的文件），把 Key 填進「Token」。
 
 ---
 
