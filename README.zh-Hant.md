@@ -975,13 +975,13 @@ tar tf userdata.tar | head -20
 先在那臺電腦上從 https://tailscale.com/download 安裝 Tailscale 並登入。然後 SSH 登入裝置，在裝置上安裝（Tailscale 的 Ubuntu 24.04 步驟；每一步都要前一步成功才會執行，下載的檔案先放在暫存資料夾，下載失敗什麼都不會改）：
 
 ```bash
-cd "$(mktemp -d)" &&
+d=$(mktemp -d) && cd "$d" &&
   curl -fsSL -o tailscale.gpg https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg &&
   curl -fsSL -o tailscale.list https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list &&
   sudo install -D -m 644 tailscale.gpg /usr/share/keyrings/tailscale-archive-keyring.gpg &&
   sudo install -D -m 644 tailscale.list /etc/apt/sources.list.d/tailscale.list &&
-  sudo apt-get update && sudo apt-get install -y tailscale
-sudo tailscale up
+  sudo apt-get update && sudo apt-get install -y tailscale &&
+  sudo tailscale up
 ```
 
 `sudo tailscale up` 會給出一個登入網址：在電腦或手機上開啟，用同一個 Tailscale 帳號登入。之後 `tailscale status` 會列出 tailnet 裡的電腦和它們的名字、100.x.y.z 位址，閘道器用哪一個都能連到那臺電腦。重新開機後 Tailscale 會自己啟動；它不在鎖定版本的套件裡，`sudo apt upgrade` 會更新它。
@@ -1004,7 +1004,7 @@ sudo tailscale up
 然後點「儲存」。裝置重新連上閘道器後生效。
 ### 6.3 例子：大電腦上的 Hindsight 記憶
 
-[Hindsight](https://hindsight.vectorize.io/developer/mcp-server) 保存長期記憶，並透過 MCP 提供。它的 MCP 位址預設不用登入，這時任何連得到那臺電腦 8888 連接埠的人都能讀寫記憶：不只是你的 tailnet，還有那臺電腦所在的區域網路，因為 Hindsight 通常在所有網路介面上監聽。所以第一次啟動之前先開啟它的 API Key：文件的 MCP 頁面寫了兩個設定，`HINDSIGHT_API_TENANT_EXTENSION`（設成它的 API Key 擴充）和 `HINDSIGHT_API_TENANT_API_KEY`（你的 Key），只設 Key 不起作用。再照文件在大電腦上執行，然後在 tailnet 裡的另一臺電腦上確認不帶 Key 的請求會被拒絕，下面應該輸出 `401`：
+[Hindsight](https://hindsight.vectorize.io/developer/mcp-server) 保存長期記憶，並透過 MCP 提供。它的 MCP 位址預設不用登入，這時任何連得到那臺電腦 8888 連接埠的人都能讀寫記憶：不只是你的 tailnet，還有那臺電腦所在的區域網路，因為 Hindsight 通常在所有網路介面上監聽。所以第一次啟動之前先開啟它的 API Key：文件的 MCP 頁面寫了兩個設定，`HINDSIGHT_API_TENANT_EXTENSION`（設成它的 API Key 擴充）和 `HINDSIGHT_API_TENANT_API_KEY`（你的 Key），只設 Key 不起作用。再照文件在大電腦上執行，然後在 tailnet 裡的另一臺電腦上確認不帶 Key 的請求會被拒絕，下面應該輸出 `401`（把兩個 `<…>` 換成那臺電腦的 tailnet 名字和記憶庫的名字）：
 
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' -X POST http://<大電腦>:8888/mcp/<記憶庫>/
