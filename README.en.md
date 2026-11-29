@@ -972,7 +972,7 @@ To reach that computer when it isn't on the same LAN, without opening any port t
 
 ### 6.1 Put the device on your tailnet (owner does this)
 
-Install Tailscale on the other computer from https://tailscale.com/download and sign in there. Then SSH into the device and install it (Tailscale's steps for Ubuntu 24.04; each step runs only when the one before it worked, and the downloads land in a temporary folder first, so a failed download changes nothing):
+Install Tailscale on the other computer from https://tailscale.com/download and sign in there. Then SSH into the device and install it (Tailscale's steps for Ubuntu 24.04; the downloads land in a temporary folder first and the chain stops when one fails, so a failed download changes nothing):
 
 ```bash
 d=$(mktemp -d) && cd "$d" &&
@@ -984,7 +984,7 @@ d=$(mktemp -d) && cd "$d" &&
   sudo tailscale up
 ```
 
-`sudo tailscale up` prints a login address: open it on your computer or phone and sign in with the same Tailscale account. Afterwards `tailscale status` lists the computers on your tailnet with their names and their 100.x.y.z addresses; the hub can reach the other computer by either. Tailscale starts by itself after a reboot, and it isn't one of the held packages, so `sudo apt upgrade` updates it.
+`sudo tailscale up` prints a login address: open it on your computer or phone and sign in with the same Tailscale account. Afterwards `tailscale status` lists the computers on your tailnet with their names and their 100.x.y.z addresses; the hub can reach the other computer by its name when MagicDNS is on (Tailscale's default), and by its 100.x address always. Tailscale starts by itself after a reboot, and it isn't one of the held packages, so `sudo apt upgrade` updates it.
 
 Not fully tested on the device: its kernel has the TUN driver Tailscale needs and Tailscale's dependencies are installed, but signing in and calling a tool across the tailnet haven't been tried yet.
 
@@ -1004,10 +1004,11 @@ In the hub admin page open **MCP tools**, pick **Add server** under **Server**, 
 Then **Save**. The change takes effect when the device reconnects to the hub.
 ### 6.3 Example: Hindsight memory on a bigger computer
 
-[Hindsight](https://hindsight.vectorize.io/developer/mcp-server) keeps long-term memory and serves it over MCP. Its MCP address needs no login by default, and anything that reaches port 8888 on that computer can then read and change the memory: not only your tailnet, but also its LAN, since Hindsight usually listens on every network interface. So turn on its API keys before you start it for the first time: the documentation's MCP page names two settings, `HINDSIGHT_API_TENANT_EXTENSION` (set to its API-key extension) and `HINDSIGHT_API_TENANT_API_KEY` (your key); the key alone does nothing. Then run it on the bigger computer as the documentation describes, and check from another computer on the tailnet that a request without the key is refused; this should print `401` (put the computer's tailnet name and the bank's name in place of the two `<…>`):
+[Hindsight](https://hindsight.vectorize.io/developer/mcp-server) keeps long-term memory and serves it over MCP. Its MCP address needs no login by default, and anything that reaches port 8888 on that computer can then read and change the memory: not only your tailnet, but also its LAN, since Hindsight usually listens on every network interface. So turn on its API keys before you start it for the first time: the documentation's MCP page names two settings, `HINDSIGHT_API_TENANT_EXTENSION` (set to its API-key extension) and `HINDSIGHT_API_TENANT_API_KEY` (your key); the key alone does nothing. Then run it on the bigger computer as the documentation describes, and check from another computer on the tailnet that a request without the key is refused; this should print `401` (first change `big-computer` and `my-bank` to that computer's tailnet name and the bank's name):
 
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' -X POST http://<BIG_COMPUTER>:8888/mcp/<BANK>/
+HOST=big-computer BANK=my-bank
+curl -sS -o /dev/null -w '%{http_code}\n' -X POST "http://$HOST:8888/mcp/$BANK/"
 ```
 
  Each memory bank has its own address, `http://<BIG_COMPUTER>:8888/mcp/<BANK>/`: add it as in 6.2, with the key in **Token**. The memory is kept on that computer, not on the device. What a conversation recalls goes to the hub and to the model for that answer, and the replies end up in the device's chat history like any other.

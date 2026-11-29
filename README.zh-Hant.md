@@ -972,7 +972,7 @@ tar tf userdata.tar | head -20
 
 ### 6.1 把裝置加進你的 tailnet（使用者本人操作）
 
-先在那臺電腦上從 https://tailscale.com/download 安裝 Tailscale 並登入。然後 SSH 登入裝置，在裝置上安裝（Tailscale 的 Ubuntu 24.04 步驟；每一步都要前一步成功才會執行，下載的檔案先放在暫存資料夾，下載失敗什麼都不會改）：
+先在那臺電腦上從 https://tailscale.com/download 安裝 Tailscale 並登入。然後 SSH 登入裝置，在裝置上安裝（Tailscale 的 Ubuntu 24.04 步驟；下載的檔案先放在暫存資料夾，有一步下載失敗就停下，什麼都不會改）：
 
 ```bash
 d=$(mktemp -d) && cd "$d" &&
@@ -984,7 +984,7 @@ d=$(mktemp -d) && cd "$d" &&
   sudo tailscale up
 ```
 
-`sudo tailscale up` 會給出一個登入網址：在電腦或手機上開啟，用同一個 Tailscale 帳號登入。之後 `tailscale status` 會列出 tailnet 裡的電腦和它們的名字、100.x.y.z 位址，閘道器用哪一個都能連到那臺電腦。重新開機後 Tailscale 會自己啟動；它不在鎖定版本的套件裡，`sudo apt upgrade` 會更新它。
+`sudo tailscale up` 會給出一個登入網址：在電腦或手機上開啟，用同一個 Tailscale 帳號登入。之後 `tailscale status` 會列出 tailnet 裡的電腦和它們的名字、100.x.y.z 位址，開啟 MagicDNS（Tailscale 預設開啟）時閘道器可以用名字連到那臺電腦，用 100.x 位址則總是可以。重新開機後 Tailscale 會自己啟動；它不在鎖定版本的套件裡，`sudo apt upgrade` 會更新它。
 
 還沒在裝置上完整測試過：裝置核心有 Tailscale 需要的 TUN 驅動程式，Tailscale 的相依套件也都裝好了，但登入和跨 tailnet 呼叫工具還沒試過。
 
@@ -1004,10 +1004,11 @@ d=$(mktemp -d) && cd "$d" &&
 然後點「儲存」。裝置重新連上閘道器後生效。
 ### 6.3 例子：大電腦上的 Hindsight 記憶
 
-[Hindsight](https://hindsight.vectorize.io/developer/mcp-server) 保存長期記憶，並透過 MCP 提供。它的 MCP 位址預設不用登入，這時任何連得到那臺電腦 8888 連接埠的人都能讀寫記憶：不只是你的 tailnet，還有那臺電腦所在的區域網路，因為 Hindsight 通常在所有網路介面上監聽。所以第一次啟動之前先開啟它的 API Key：文件的 MCP 頁面寫了兩個設定，`HINDSIGHT_API_TENANT_EXTENSION`（設成它的 API Key 擴充）和 `HINDSIGHT_API_TENANT_API_KEY`（你的 Key），只設 Key 不起作用。再照文件在大電腦上執行，然後在 tailnet 裡的另一臺電腦上確認不帶 Key 的請求會被拒絕，下面應該輸出 `401`（把兩個 `<…>` 換成那臺電腦的 tailnet 名字和記憶庫的名字）：
+[Hindsight](https://hindsight.vectorize.io/developer/mcp-server) 保存長期記憶，並透過 MCP 提供。它的 MCP 位址預設不用登入，這時任何連得到那臺電腦 8888 連接埠的人都能讀寫記憶：不只是你的 tailnet，還有那臺電腦所在的區域網路，因為 Hindsight 通常在所有網路介面上監聽。所以第一次啟動之前先開啟它的 API Key：文件的 MCP 頁面寫了兩個設定，`HINDSIGHT_API_TENANT_EXTENSION`（設成它的 API Key 擴充）和 `HINDSIGHT_API_TENANT_API_KEY`（你的 Key），只設 Key 不起作用。再照文件在大電腦上執行，然後在 tailnet 裡的另一臺電腦上確認不帶 Key 的請求會被拒絕，下面應該輸出 `401`（先把 `big-computer` 和 `my-bank` 換成那臺電腦的 tailnet 名字和記憶庫的名字）：
 
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' -X POST http://<大電腦>:8888/mcp/<記憶庫>/
+HOST=big-computer BANK=my-bank
+curl -sS -o /dev/null -w '%{http_code}\n' -X POST "http://$HOST:8888/mcp/$BANK/"
 ```
 
 每個記憶庫有自己的位址 `http://<大電腦>:8888/mcp/<記憶庫>/`：照 6.2 加上，Key 填進「Token」。記憶保存在那臺電腦上，不在裝置上。對話時調出的內容會交給閘道器和這次回答用的模型，回覆也會和其他回覆一樣進裝置的聊天記錄。
