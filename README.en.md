@@ -980,11 +980,11 @@ d=$(mktemp -d) && cd "$d" &&
   curl -fsSL -o tailscale.list https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list &&
   sudo install -D -m 644 tailscale.gpg /usr/share/keyrings/tailscale-archive-keyring.gpg &&
   sudo install -D -m 644 tailscale.list /etc/apt/sources.list.d/tailscale.list &&
-  sudo apt-get update && sudo apt-get install -y tailscale &&
+  sudo apt-get update --error-on=any && sudo apt-get install -y tailscale &&
   sudo tailscale up
 ```
 
-`sudo tailscale up` prints a login address: open it on your computer or phone and sign in with the same Tailscale account. Afterwards `tailscale status` lists the computers on your tailnet with their names and their 100.x.y.z addresses; the hub can reach the other computer by its name when MagicDNS is on (Tailscale's default), and by its 100.x address always. Tailscale starts by itself after a reboot, and it isn't one of the held packages, so `sudo apt upgrade` updates it.
+`sudo tailscale up` prints a login address: open it on your computer or phone and sign in with the same Tailscale account. Afterwards `tailscale status` lists the computers on your tailnet with their names and their 100.x.y.z addresses; the hub can reach the other computer by its name when MagicDNS is on (Tailscale's default), and by its 100.x address without MagicDNS. (Tailnet access rules, if you set any, must also let the device reach that port.) Tailscale starts by itself after a reboot, and it isn't one of the held packages, so `sudo apt upgrade` updates it.
 
 Not fully tested on the device: its kernel has the TUN driver Tailscale needs and Tailscale's dependencies are installed, but signing in and calling a tool across the tailnet haven't been tried yet.
 

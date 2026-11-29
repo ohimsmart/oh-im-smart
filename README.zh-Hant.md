@@ -980,11 +980,11 @@ d=$(mktemp -d) && cd "$d" &&
   curl -fsSL -o tailscale.list https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list &&
   sudo install -D -m 644 tailscale.gpg /usr/share/keyrings/tailscale-archive-keyring.gpg &&
   sudo install -D -m 644 tailscale.list /etc/apt/sources.list.d/tailscale.list &&
-  sudo apt-get update && sudo apt-get install -y tailscale &&
+  sudo apt-get update --error-on=any && sudo apt-get install -y tailscale &&
   sudo tailscale up
 ```
 
-`sudo tailscale up` 會給出一個登入網址：在電腦或手機上開啟，用同一個 Tailscale 帳號登入。之後 `tailscale status` 會列出 tailnet 裡的電腦和它們的名字、100.x.y.z 位址，開啟 MagicDNS（Tailscale 預設開啟）時閘道器可以用名字連到那臺電腦，用 100.x 位址則總是可以。重新開機後 Tailscale 會自己啟動；它不在鎖定版本的套件裡，`sudo apt upgrade` 會更新它。
+`sudo tailscale up` 會給出一個登入網址：在電腦或手機上開啟，用同一個 Tailscale 帳號登入。之後 `tailscale status` 會列出 tailnet 裡的電腦和它們的名字、100.x.y.z 位址，開啟 MagicDNS（Tailscale 預設開啟）時閘道器可以用名字連到那臺電腦，用 100.x 位址則不需要 MagicDNS。（如果你設了 tailnet 存取規則，還要允許裝置連那個連接埠。）重新開機後 Tailscale 會自己啟動；它不在鎖定版本的套件裡，`sudo apt upgrade` 會更新它。
 
 還沒在裝置上完整測試過：裝置核心有 Tailscale 需要的 TUN 驅動程式，Tailscale 的相依套件也都裝好了，但登入和跨 tailnet 呼叫工具還沒試過。
 

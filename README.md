@@ -980,11 +980,11 @@ d=$(mktemp -d) && cd "$d" &&
   curl -fsSL -o tailscale.list https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list &&
   sudo install -D -m 644 tailscale.gpg /usr/share/keyrings/tailscale-archive-keyring.gpg &&
   sudo install -D -m 644 tailscale.list /etc/apt/sources.list.d/tailscale.list &&
-  sudo apt-get update && sudo apt-get install -y tailscale &&
+  sudo apt-get update --error-on=any && sudo apt-get install -y tailscale &&
   sudo tailscale up
 ```
 
-`sudo tailscale up` 会给出一个登录地址：在电脑或手机上打开，用同一个 Tailscale 账号登录。之后 `tailscale status` 会列出 tailnet 里的电脑和它们的名字、100.x.y.z 地址，打开 MagicDNS（Tailscale 默认打开）时网关可以用名字连到那台电脑，用 100.x 地址则总是可以。重启后 Tailscale 会自己启动；它不在锁定版本的软件包里，`sudo apt upgrade` 会更新它。
+`sudo tailscale up` 会给出一个登录地址：在电脑或手机上打开，用同一个 Tailscale 账号登录。之后 `tailscale status` 会列出 tailnet 里的电脑和它们的名字、100.x.y.z 地址，打开 MagicDNS（Tailscale 默认打开）时网关可以用名字连到那台电脑，用 100.x 地址则不需要 MagicDNS。（如果你设了 tailnet 访问规则，还要允许设备连那个端口。）重启后 Tailscale 会自己启动；它不在锁定版本的软件包里，`sudo apt upgrade` 会更新它。
 
 还没在设备上完整测试过：设备内核有 Tailscale 需要的 TUN 驱动，Tailscale 的依赖也都装好了，但登录和跨 tailnet 调用工具还没试过。
 
