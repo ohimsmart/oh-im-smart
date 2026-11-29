@@ -972,13 +972,15 @@ tar tf userdata.tar | head -20
 
 ### 6.1 把设备加进你的 tailnet（用户本人操作）
 
-先在那台电脑上从 https://tailscale.com/download 安装 Tailscale 并登录。然后 SSH 登录设备，在设备上安装（Tailscale 官方的 Ubuntu 24.04 步骤）：
+先在那台电脑上从 https://tailscale.com/download 安装 Tailscale 并登录。然后 SSH 登录设备，在设备上安装（Tailscale 的 Ubuntu 24.04 步骤；每一步都要前一步成功才会执行，下载的文件先放在临时文件夹，下载失败什么都不会改）：
 
 ```bash
-sudo mkdir -p --mode=0755 /usr/share/keyrings
-curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg | sudo tee /usr/share/keyrings/tailscale-archive-keyring.gpg >/dev/null
-curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list | sudo tee /etc/apt/sources.list.d/tailscale.list
-sudo apt-get update && sudo apt-get install tailscale
+cd "$(mktemp -d)" &&
+  curl -fsSL -o tailscale.gpg https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg &&
+  curl -fsSL -o tailscale.list https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list &&
+  sudo install -D -m 644 tailscale.gpg /usr/share/keyrings/tailscale-archive-keyring.gpg &&
+  sudo install -D -m 644 tailscale.list /etc/apt/sources.list.d/tailscale.list &&
+  sudo apt-get update && sudo apt-get install -y tailscale
 sudo tailscale up
 ```
 
@@ -987,6 +989,8 @@ sudo tailscale up
 还没在设备上完整测试过：设备内核有 Tailscale 需要的 TUN 驱动，Tailscale 的依赖也都装好了，但登录和跨 tailnet 调用工具还没试过。
 
 ### 6.2 在网关管理后台加上工具服务器
+
+管理后台是普通 HTTP，在里面填的令牌从浏览器到设备这一段不加密。填令牌之前，请在 tailnet 里的电脑上、通过 tailnet 打开管理后台，令牌就走在 Tailscale 的加密里：`http://<设备的tailnet名字>:16688/admin`（设备的名字或 100.x 地址见 `tailscale status`）。在你信得过的家庭网络里，也可以像 2.4 填 API Key 时那样用局域网地址。
 
 在网关管理后台打开「MCP 工具」，在「服务器」里选「新增服务器」，填写：
 
@@ -998,12 +1002,15 @@ sudo tailscale up
 - 「Token（选填）」：服务器的访问令牌（有的话）。它会以 `Authorization: Bearer <令牌>` 发送，保存后不再显示。
 
 然后点「保存」。设备重新连上网关后生效。
-
-管理后台是普通 HTTP，令牌从浏览器到设备这一段不加密。请在 tailnet 里的电脑上、通过 tailnet 打开管理后台，令牌就走在 Tailscale 的加密里：`http://<设备的tailnet名字>:16688/admin`（设备的名字或 100.x 地址见 `tailscale status`）。在你信得过的家庭网络里，也可以像 2.4 填 API Key 时那样用局域网地址。
-
 ### 6.3 例子：大电脑上的 Hindsight 记忆
 
-[Hindsight](https://hindsight.vectorize.io/developer/mcp-server) 保存长期记忆，并通过 MCP 提供。按它的文档在大电脑上运行；每个记忆库有自己的地址 `http://<大电脑>:8888/mcp/<记忆库>/`，照 6.2 加上即可。记忆保存在那台电脑上，不在设备上。对话时调出的内容会交给网关和这次回答用的模型，回复也会和其他回复一样进设备的聊天记录。Hindsight 的 MCP 地址默认不用登录，这时任何连得到那台电脑 8888 端口的人都能读写记忆：不只是你的 tailnet，还有那台电脑所在的局域网，因为 Hindsight 通常在所有网卡上监听。请打开 Hindsight 的 API Key（见它的文档），把 Key 填进「Token」。
+[Hindsight](https://hindsight.vectorize.io/developer/mcp-server) 保存长期记忆，并通过 MCP 提供。它的 MCP 地址默认不用登录，这时任何连得到那台电脑 8888 端口的人都能读写记忆：不只是你的 tailnet，还有那台电脑所在的局域网，因为 Hindsight 通常在所有网卡上监听。所以第一次启动之前先打开它的 API Key：文档的 MCP 页面写了两个设置，`HINDSIGHT_API_TENANT_EXTENSION`（设成它的 API Key 扩展）和 `HINDSIGHT_API_TENANT_API_KEY`（你的 Key），只设 Key 不起作用。再按文档在大电脑上运行，然后在 tailnet 里的另一台电脑上确认不带 Key 的请求会被拒绝，下面应该输出 `401`：
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://<大电脑>:8888/mcp/<记忆库>/
+```
+
+每个记忆库有自己的地址 `http://<大电脑>:8888/mcp/<记忆库>/`：照 6.2 加上，Key 填进「Token」。记忆保存在那台电脑上，不在设备上。对话时调出的内容会交给网关和这次回答用的模型，回复也会和其他回复一样进设备的聊天记录。
 
 ---
 

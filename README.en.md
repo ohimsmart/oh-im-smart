@@ -972,13 +972,15 @@ To reach that computer when it isn't on the same LAN, without opening any port t
 
 ### 6.1 Put the device on your tailnet (owner does this)
 
-Install Tailscale on the other computer from https://tailscale.com/download and sign in there. Then SSH into the device and install it (Tailscale's own steps for Ubuntu 24.04):
+Install Tailscale on the other computer from https://tailscale.com/download and sign in there. Then SSH into the device and install it (Tailscale's steps for Ubuntu 24.04; each step runs only when the one before it worked, and the downloads land in a temporary folder first, so a failed download changes nothing):
 
 ```bash
-sudo mkdir -p --mode=0755 /usr/share/keyrings
-curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg | sudo tee /usr/share/keyrings/tailscale-archive-keyring.gpg >/dev/null
-curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list | sudo tee /etc/apt/sources.list.d/tailscale.list
-sudo apt-get update && sudo apt-get install tailscale
+cd "$(mktemp -d)" &&
+  curl -fsSL -o tailscale.gpg https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg &&
+  curl -fsSL -o tailscale.list https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list &&
+  sudo install -D -m 644 tailscale.gpg /usr/share/keyrings/tailscale-archive-keyring.gpg &&
+  sudo install -D -m 644 tailscale.list /etc/apt/sources.list.d/tailscale.list &&
+  sudo apt-get update && sudo apt-get install -y tailscale
 sudo tailscale up
 ```
 
@@ -987,6 +989,8 @@ sudo tailscale up
 Not fully tested on the device: its kernel has the TUN driver Tailscale needs and Tailscale's dependencies are installed, but signing in and calling a tool across the tailnet haven't been tried yet.
 
 ### 6.2 Add the tool server in the hub admin page
+
+The admin page is plain HTTP, so a token typed into it travels unencrypted from your browser to the device. Before typing one, open the page through the tailnet, from a computer on it, so it travels inside Tailscale's encryption: `http://<DEVICE_TAILNET_NAME>:16688/admin` (the device's name or 100.x address from `tailscale status`). On a home network you trust, the LAN address from 2.4 works too, as it does for the API key there.
 
 In the hub admin page open **MCP tools**, pick **Add server** under **Server**, and fill in:
 
@@ -998,12 +1002,15 @@ In the hub admin page open **MCP tools**, pick **Add server** under **Server**, 
 - **Token (optional)**: the server's access token if it has one. It is sent as `Authorization: Bearer <token>` and isn't shown again.
 
 Then **Save**. The change takes effect when the device reconnects to the hub.
-
-The admin page is plain HTTP, so the token travels unencrypted from your browser to the device. Open the page through the tailnet, from a computer on it, so it travels inside Tailscale's encryption: `http://<DEVICE_TAILNET_NAME>:16688/admin` (the device's name or 100.x address from `tailscale status`). On a home network you trust, the LAN address from 2.4 works too, as it does for the API key there.
-
 ### 6.3 Example: Hindsight memory on a bigger computer
 
-[Hindsight](https://hindsight.vectorize.io/developer/mcp-server) keeps long-term memory and serves it over MCP. Run it on the bigger computer as its documentation describes; each memory bank then has its own address, `http://<BIG_COMPUTER>:8888/mcp/<BANK>/`, which you add as in 6.2. The memory is kept on that computer, not on the device. What a conversation recalls goes to the hub and to the model for that answer, and the replies end up in the device's chat history like any other. Hindsight's MCP address needs no login by default, and anything that reaches port 8888 on that computer can then read and change the memory: not only your tailnet, but also its LAN, since Hindsight usually listens on every network interface. Turn on Hindsight's API key (see its documentation) and put the key in **Token**.
+[Hindsight](https://hindsight.vectorize.io/developer/mcp-server) keeps long-term memory and serves it over MCP. Its MCP address needs no login by default, and anything that reaches port 8888 on that computer can then read and change the memory: not only your tailnet, but also its LAN, since Hindsight usually listens on every network interface. So turn on its API keys before you start it for the first time: the documentation's MCP page names two settings, `HINDSIGHT_API_TENANT_EXTENSION` (set to its API-key extension) and `HINDSIGHT_API_TENANT_API_KEY` (your key); the key alone does nothing. Then run it on the bigger computer as the documentation describes, and check from another computer on the tailnet that a request without the key is refused; this should print `401`:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://<BIG_COMPUTER>:8888/mcp/<BANK>/
+```
+
+ Each memory bank has its own address, `http://<BIG_COMPUTER>:8888/mcp/<BANK>/`: add it as in 6.2, with the key in **Token**. The memory is kept on that computer, not on the device. What a conversation recalls goes to the hub and to the model for that answer, and the replies end up in the device's chat history like any other.
 
 ---
 
