@@ -728,6 +728,8 @@ timedatectl
 
 Common ones: `America/Los_Angeles`, `Europe/London`, `Asia/Hong_Kong`. `timedatectl list-timezones` gives the full list. In the output of `timedatectl`, the `Time zone` line should show the zone you set.
 
+Later you can do this from the gateway admin page instead: **Status → Time zone → Use on the device** sets the device to your computer's time zone; alarms and the clock on the screen follow it. It needs an up-to-date gateway (**Update gateway** on the admin page) and the online update on the screen with system layer 1.1.0 and voice client 1.0.1 or newer; before that the page says what is missing, and the command above still works (with an older voice client, restart the device after it so alarms use the new zone).
+
 ### 2.7 Check that voice works (owner does this)
 
 1. Say "**小麦小麦**" (*Xiǎo Mài Xiǎo Mài*; it also answers to "哈喽小麦" *Hā lou Xiǎo Mài* and "小麦同学" *Xiǎo Mài tóng xué*) to the device. The wake words are Chinese only. The screen switches to listening and a prompt sound plays.

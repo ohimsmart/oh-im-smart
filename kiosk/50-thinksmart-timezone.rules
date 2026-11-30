@@ -1,0 +1,9 @@
+// Oh I'm Smart: the gateway's admin page runs as ubuntu (a user service, outside any login session, so
+// polkit would ask for a password nobody can type). Let it set the time zone. Any process of ubuntu
+// gets this, not only the gateway; ubuntu already owns the gateway's code, and the zone is all it adds.
+// The screen's clock follows a change by itself, the voice client re-reads the zone (client 1.0.1).
+polkit.addRule(function (action, subject) {
+    if (subject.user == "ubuntu" && action.id == "org.freedesktop.timedate1.set-timezone")
+        return polkit.Result.YES;
+    return polkit.Result.NOT_HANDLED;
+});
