@@ -29,6 +29,7 @@ Oh I'm Smart 是 [justhalfbit/thinksmart-ubuntu-image](https://github.com/justha
 - [3. 常见问题排查](#3-常见问题排查)
 - [4. 备份和还原用户数据](#4-备份和还原用户数据)
 - [5. 以后的更新](#5-以后的更新)
+- [6. 插件：用别的电脑上的工具（MCP + Tailscale）](#6-插件用别的电脑上的工具mcp--tailscale)
 - [附录：分区和镜像结构](#附录分区和镜像结构)
 - [致谢和声明](#致谢和声明)
 
@@ -85,6 +86,7 @@ AI 助手做不了这些，到这一步要明确告诉用户做什么，等用�
 - 在设备触摸屏上选 WiFi、输入 WiFi 密码；
 - 回答 `prepare.sh` 的问题（WiFi 名称、WiFi 密码、bootstrap 的登录密码）；
 - 在浏览器里打开网关管理后台，设置管理员密码、填 API Key；
+- `sudo tailscale up` 给出登录地址时登录 Tailscale（6.1）；
 - 对着设备说「小麦小麦」，确认语音能用；
 - macOS 弹出「允许配件连接？」时点「允许」，Windows 弹出 UAC 时点「是」。
 
@@ -961,6 +963,55 @@ tar tf userdata.tar | head -20
 - **系统软件包**：`sudo apt update && sudo apt upgrade` 可以照常用。屏幕、声音、网络依赖的 41 个包（补丁版 Mesa、WebKitGTK、Weston、PipeWire、NetworkManager 等，清单在 `image/held-packages.txt`）锁在测过的版本上，不会被升级。内核和驱动不归 apt 管，也不会变。
 - **系统层**（展示屏外壳、欢迎页、屏幕键盘、熄屏和接近传感器、麦克风服务、音频和蓝牙音箱配置、更新服务自己）：和语音客户端在同一个「软件更新」里，有新版本时一起显示，点一次「更新」先装系统层再装客户端。装之前把要换的文件都备份下来，装完重启用到它们的服务（屏幕会闪一下）并自检，没通过就把备份放回去。系统层的更新包和客户端放在同一个 Release 里（客户端仓库），本仓库的 Releases 只放刷机镜像。只换本仓库 `image/system-files.txt` 里列的文件：内核、驱动、boot 分区和 apt 装的软件包不在里面，这些要重刷；你自己改过的 `/etc/thinksmart-kiosk.conf` 等配置不会被覆盖。
 - **系统镜像本身**：有新版镜像时按[路线 B](#路线-b已经刷过本镜像或上游-ubuntu-镜像)重刷，记得先做[4.1 备份](#41-刷机前备份)。
+
+## 6. 插件：用别的电脑上的工具（MCP + Tailscale）
+
+网关可以用跑在别的电脑上的工具：任何通过 HTTP 提供 MCP（Model Context Protocol）的服务，比如你桌面电脑上的智能体，或者大电脑上的 Hindsight 记忆。设备本身不跑插件代码：工具在那台电脑上运行，网关在你说话时通过网络调用它们。只有支持工具调用的 API 模型会用这些工具；Claude Code 用它自己的 MCP 设置。
+
+那台电脑不在同一个局域网时，要连过去又不想向互联网开放端口，就把设备和那台电脑放进同一个 Tailscale 网络（tailnet）。Tailscale 是另外的服务，有自己的账号；tailnet 和它的登录都是你自己的，本项目看不到。
+
+### 6.1 把设备加进你的 tailnet（用户本人操作）
+
+先在那台电脑上从 https://tailscale.com/download 安装 Tailscale 并登录。然后 SSH 登录设备，在设备上安装（Tailscale 的 Ubuntu 24.04 步骤；下载的文件先放在临时文件夹，有一步下载失败就停下，什么都不会改）：
+
+```bash
+(d=$(mktemp -d) && cd "$d" &&
+  curl -fsSL -o tailscale.gpg https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg &&
+  curl -fsSL -o tailscale.list https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list &&
+  sudo install -D -m 644 tailscale.gpg /usr/share/keyrings/tailscale-archive-keyring.gpg &&
+  sudo install -D -m 644 tailscale.list /etc/apt/sources.list.d/tailscale.list &&
+  sudo apt-get update --error-on=any && sudo apt-get install -y tailscale &&
+  sudo tailscale up)
+```
+
+`sudo tailscale up` 会给出一个登录地址：在电脑或手机上打开，用同一个 Tailscale 账号登录。之后 `tailscale status` 会列出 tailnet 里的电脑和它们的名字、100.x.y.z 地址，打开 MagicDNS（Tailscale 默认打开）时网关可以用名字连到那台电脑，用 100.x 地址则不需要 MagicDNS。（如果你设了 tailnet 访问规则，还要允许设备连那个端口。）重启后 Tailscale 会自己启动；它不在锁定版本的软件包里，`sudo apt upgrade` 会更新它。
+
+还没在设备上完整测试过：设备内核有 Tailscale 需要的 TUN 驱动，Tailscale 的依赖也都装好了，但登录和跨 tailnet 调用工具还没试过。
+
+### 6.2 在网关管理后台加上工具服务器
+
+管理后台是普通 HTTP，在里面填的令牌从浏览器到设备这一段不加密。填令牌之前，请在 tailnet 里的电脑上、通过 tailnet 打开管理后台，令牌就走在 Tailscale 的加密里：`http://<设备的tailnet地址>:16688/admin`，地址用 `tailscale status` 里设备的 100.x 地址。这里和下面的网址都请用 100.x 地址，不要用短名字：没有 MagicDNS 时，短名字可能解析成局域网地址，那就不在加密通道里了。在你信得过的家庭网络里，也可以像 2.4 填 API Key 时那样用局域网地址。
+
+在网关管理后台打开「MCP 工具」，在「服务器」里选「新增服务器」，填写：
+
+- 「名称」：随便取，比如 `memory`；
+- 「类型」：「远程网址（HTTP）」；
+- 「网址」：工具服务器文档给出的地址，主机部分换成那台电脑的 100.x 地址，比如 `http://<另一台电脑>:8888/mcp/<记忆库>/`。`https://` 的地址保留证书上的名字：它由服务器自己加密；
+  工具服务器要在 tailnet 上监听，不能只听那台电脑的 `localhost`；两边都在 `tailscale status` 里、网关的连接却被拒绝，通常就是这个原因（监听地址见那个服务器的文档）。
+- 「传输方式」：「Streamable HTTP」，除非那个服务器的文档写的是 SSE；
+- 「Token（选填）」：服务器的访问令牌（有的话）。它会以 `Authorization: Bearer <令牌>` 发送，保存后不再显示。
+
+然后点「保存」。设备重新连上网关后生效。
+### 6.3 例子：大电脑上的 Hindsight 记忆
+
+[Hindsight](https://hindsight.vectorize.io/developer/mcp-server) 保存长期记忆，并通过 MCP 提供。它的 MCP 地址默认不用登录，这时任何连得到那台电脑 8888 端口的人都能读写记忆：不只是你的 tailnet，还有那台电脑所在的局域网，因为 Hindsight 通常在所有网卡上监听。所以第一次启动之前先打开它的 API Key：文档的 MCP 页面写了两个设置，`HINDSIGHT_API_TENANT_EXTENSION`（设成它的 API Key 扩展）和 `HINDSIGHT_API_TENANT_API_KEY`（你的 Key），只设 Key 不起作用。再按文档在大电脑上运行，然后在 tailnet 里的另一台电脑上确认不带 Key 的请求会被拒绝，下面应该输出 `401`（先把 `big-computer` 和 `my-bank` 换成那台电脑的 100.x 地址和记忆库的名字）：
+
+```bash
+HOST=big-computer BANK=my-bank
+curl -sS -o /dev/null -w '%{http_code}\n' -X POST "http://$HOST:8888/mcp/$BANK/"
+```
+
+每个记忆库有自己的地址 `http://<大电脑>:8888/mcp/<记忆库>/`：照 6.2 加上，Key 填进「Token」。记忆保存在那台电脑上，不在设备上。对话时调出的内容会交给网关和这次回答用的模型，回复也会和其他回复一样进设备的聊天记录。
 
 ---
 
